@@ -25,6 +25,8 @@ Le TP a été réalisé sur une machine Ubuntu jouant le rôle de serveur DHCP :
 | ------------------ | ----------------------------- | -------------------------- | ------------------------ |
 | Machine 1 (Ubuntu) | Ubuntu 24.04 (dépôts `noble`) | 192.168.1.28/24 (`wlp1s0`) | Serveur DHCP (Kea 2.4.1) |
 
+|
+
 <!-- À compléter : ligne du poste client (système, adresse MAC, rôle) utilisé pour la partie 3 et 4. -->
 
 Le serveur étant de la famille Debian/Ubuntu, les commandes utilisent `apt`. Le serveur est rattaché au réseau par l'interface Wi-Fi `wlp1s0`, la passerelle par défaut est `192.168.1.1`.
@@ -119,7 +121,7 @@ La syntaxe du fichier est validée avant de redémarrer le service, avec l'optio
 sudo kea-dhcp4 -t /etc/kea/kea-dhcp4.conf
 ```
 
-La capture montre la sortie du test (processus de test PID 472447, distinct du service PID 469208). Aucune erreur n'apparaît dans la partie visible ; on y lit :
+La sortie du test, Aucune erreur n'apparaît dans la partie visible ; on y lit :
 
 - `HOSTS_BACKENDS_REGISTERED` : les types de backends d'hôtes disponibles sont `mysql` et `postgresql` ;
 - un avertissement `DHCPSRV_MT_DISABLED_QUEUE_CONTROL` : le contrôle de file d'attente DHCP est désactivé lorsque le multi-threading est activé ;
@@ -133,7 +135,7 @@ La capture montre la sortie du test (processus de test PID 472447, distinct du s
 
 ### 2. Démarrage du service
 
-Le service est contrôlé avec `systemctl status`. Il est **actif (running)** et **activé**, avec le processus `kea-dhcp4` (PID 469208) lancé avec `/etc/kea/kea-dhcp4.conf`. Le statut indique un démarrage depuis 21:14:30 GMT, il y a 47 minutes, pour 7,9 Mo de mémoire (pic à 15,2 Mo) et 316 ms de CPU.
+Le service est contrôlé avec `systemctl status`. Il est **actif (running)** et **activé**, avec le processus `kea-dhcp4` (PID 469208) lancé avec `/etc/kea/kea-dhcp4.conf`. Le statut indique un démarrage depuis 21:14:30
 
 ```bash
 systemctl status kea-dhcp4-server.service
@@ -143,7 +145,7 @@ systemctl status kea-dhcp4-server.service
 
 ### 3. Validation et journalisation
 
-Le journal du service est suivi en direct avec `journalctl` (le mot de passe `sudo` est demandé) :
+Le journal du service est suivi en direct avec `journalctl` :
 
 ```bash
 sudo journalctl -fu kea-dhcp4-server
@@ -163,9 +165,9 @@ Les premières lignes, datées du 9 décembre à 22:14:31 (heure locale), montre
 bootp
 ```
 
-<!-- À compléter : captures Wireshark du client (Discover, Offer, Request, ACK) avec le filtre bootp et ce qu'on y lit (adresse offerte, adresse MAC du client, identifiant du serveur, durée du bail).
+captures Wireshark du client (Discover, Offer, Request, ACK) avec le filtre bootp et ce qu'on y lit (adresse offerte, adresse MAC du client, identifiant du serveur)
+
 ![Figure : Cycle DORA observé dans Wireshark avec le filtre bootp](./captures/images-dhcp/images19.png)
--->
 
 ---
 
@@ -188,8 +190,6 @@ On vérifie d'abord les versions disponibles des paquets nécessaires avec `apt-
 ```bash
 apt-cache policy kea-admin kea-dhcp4-server mysql-server
 ```
-
-La capture indique :
 
 - `kea-admin` : version installée et candidate `2.4.1-3ubuntu0.2` ;
 - `kea-dhcp4-server` : version installée et candidate `2.4.1-3ubuntu0.2` ;
@@ -216,8 +216,6 @@ sudo mysql
 ```
 
 ![Figure 12 : Ouverture d'une session MySQL en administrateur](./captures/images-dhcp/images12.png)
-
-<!-- À compléter si besoin : capture de la commande CREATE DATABASE kea; (non visible sur les captures fournies). -->
 
 On crée ensuite l'utilisateur `kea` (accessible depuis `localhost`) et on lui donne tous les privilèges sur la base `kea`. Les deux requêtes répondent `Query OK, 0 rows affected`, puis on quitte avec `exit` (« Bye »).
 
@@ -247,7 +245,7 @@ Le schéma est ensuite créé avec `kea-admin db-init`, en indiquant le type de 
 sudo kea-admin db-init mysql -u kea -p 'Passer123' -n kea
 ```
 
-La sortie montre les étapes : « Checking if there is a database initialized already... », « Verifying create permissions for kea », la version `MySQL Version is: 8.0.46-0ubuntu0.24.04.6`, puis « Initializing database using script /usr/share/kea/scripts/mysql/dhcpdb_create.mysql ». Chaque appel à `mysql` affiche l'avertissement « Using a password on the command line interface can be insecure », parce que le mot de passe est passé en clair dans la commande. La capture s'arrête pendant l'exécution du script d'initialisation.
+La sortie montre les étapes : « Checking if there is a database initialized already... », « Verifying create permissions for kea », la version `MySQL Version is: 8.0.46-0ubuntu0.24.04.6`, puis « Initializing database using script /usr/share/kea/scripts/mysql/dhcpdb_create.mysql ». Chaque appel à `mysql` affiche l'avertissement « Using a password on the command line interface can be insecure », parce que le mot de passe est passé en clair dans la commande. cela n'empeche pas l'initialisation.
 
 ![Figure 15 : Initialisation de la base kea avec kea-admin db-init mysql](./captures/images-dhcp/images15.png)
 
@@ -257,7 +255,7 @@ La sortie montre les étapes : « Checking if there is a database initialized al
 
 Kea expose une API REST par son **Control Agent**. Les commandes sont envoyées en JSON avec `curl`, en POST, à l'adresse `http://127.0.0.1:8000`.
 
-**Lister les baux actifs.** La commande `lease4-get-all` est envoyée au service `dhcp4` :
+La commande `lease4-get-all` est envoyée au service `dhcp4` :
 
 ```bash
 curl -X POST -H "Content-Type: application/json" \
@@ -265,28 +263,21 @@ curl -X POST -H "Content-Type: application/json" \
 http://127.0.0.1:8000
 ```
 
-Le Control Agent répond, mais refuse la requête : `{ "result": 401, "text": "Unauthorized" }`. Le code 401 signifie qu'une authentification HTTP est exigée et que la requête a été envoyée sans identifiants.
+Le Control Agent répond, mais refuse la requête : `{"result": 0,"text": "1 IPv4 lease(s) found." }`. Cela signifie que la commande lease4-get-all a réussi.
 
-![Figure 16 : Requête lease4-get-all : réponse 401 Unauthorized](./captures/images-dhcp/images16.png)
+![Figure 16 : Requête lease4-get-all : réponse ok](./captures/images-dhcp/images16.png)
 
-**Récupérer la configuration active.** La commande `config-get` est envoyée de la même manière au service `dhcp4`. Lors du test, la commande a été tapée `url` au lieu de `curl` (la lettre « c » manque) : le terminal répond « La commande « url » n'a pas été trouvée » et propose des commandes proches (`curl` du snap curl 8.23.0, `curl` du deb curl 8.5.0-2ubuntu10.14, `urh`, `erl`, `yurl`, etc.). La requête n'a donc pas été envoyée et la configuration n'apparaît pas sur cette capture. Il suffit de retaper la commande avec `curl`.
+# Apercu de la table `lease4` avec le user `msa-sid` comme client
 
-```bash
-curl -X POST -H "Content-Type: application/json" \
--d '{ "command": "config-get", "service": ["dhcp4"] }' \
-http://127.0.0.1:8000
+```
+Nous remarquons bien que l'ip recu par le client `msa-sid` a bel et bien été stocker.
 ```
 
-![Figure 17 : Commande « url » introuvable (faute de frappe sur curl) lors de config-get](./captures/images-dhcp/images17.png)
-
-<!-- À compléter : requête lease4-get-all authentifiée (avec -u utilisateur:mot_de_passe) listant les baux, ou capture de la table lease4 dans MySQL. -->
+![apercu table lease4](./captures/images-dhcp/images25.png)
 
 ---
 
 ## Conclusion
 
 Ce TP a permis d'installer Kea DHCPv4 (version 2.4.1) sur une machine Ubuntu 24.04, de repérer l'interface active (`wlp1s0`, 192.168.1.28/24), de sauvegarder puis modifier le fichier `/etc/kea/kea-dhcp4.conf` en remplaçant l'interface `enp0s3` par `wlp1s0`, et de valider la configuration avec `kea-dhcp4 -t` : la sortie montre le sous-réseau `192.168.10.0/24` (`t1=900`, `t2=1800`, durée de bail 3600 s) et une écoute sur `wlp1s0`. Le service `kea-dhcp4-server` est actif et activé au démarrage, et son journal montre que les baux sont d'abord conservés dans un fichier CSV (backend Memfile).
-
-<!-- À compléter : phrases sur le cycle DORA observé avec Wireshark (filtre bootp) et sur la réservation par adresse MAC (le poste réservé reçoit toujours l'adresse fixée). -->
-
-La dernière partie a préparé le passage au backend MySQL : installation de `mysql-server` et `kea-admin`, création de l'utilisateur `kea` avec ses privilèges sur la base `kea`, activation de `log_bin_trust_function_creators` puis lancement de `kea-admin db-init mysql`. Enfin, l'API REST du Control Agent répond sur `127.0.0.1:8000` mais renvoie une erreur 401 (Unauthorized) à la commande `lease4-get-all` : l'accès à l'API demande une authentification, et les identifiants doivent être fournis pour lister les baux actifs. Passer le mot de passe MySQL en clair dans la commande `db-init` est pratique pour un TP, mais déconseillé en production.
+La dernière partie a préparé le passage au backend MySQL : installation de `mysql-server` et `kea-admin`, création de l'utilisateur `kea` avec ses privilèges sur la base `kea`, activation de `log_bin_trust_function_creators` puis lancement de `kea-admin db-init mysql`. Enfin, l'API REST du Control Agent répond sur `127.0.0.1:8000` à la commande `lease4-get-all`.
